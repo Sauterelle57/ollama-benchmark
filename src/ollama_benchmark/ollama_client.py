@@ -33,6 +33,12 @@ class OllamaClient:
         response.raise_for_status()
         return response.json()
 
+    def list_running_models(self) -> list[dict]:
+        """Return models currently loaded in memory."""
+        response = self.client.get("/api/ps")
+        response.raise_for_status()
+        return response.json().get("models", [])
+
     def generate(
         self,
         model: str,
@@ -40,7 +46,7 @@ class OllamaClient:
         options: dict | None = None,
         system: str | None = None,
         think: bool | str | None = None,
-        keep_alive: str = "5m",
+        keep_alive: str | int = "5m",
     ) -> dict:
         """Generate a response and return Ollama's metrics."""
         payload = {
