@@ -160,3 +160,29 @@ def test_sql_execution_ignores_order_when_configured(sql_environment):
     )
 
     assert result.passed is True
+
+def test_sql_execution_detects_column_mismatch(sql_environment):
+    fixture_dir, workspace, rule = sql_environment
+
+    query = """
+        SELECT
+            c.id,
+            c.name,
+            COUNT(o.id) AS order_count
+        FROM customers c
+        JOIN orders o ON c.id = o.customer_id
+        GROUP BY c.id
+        HAVING COUNT(o.id) >= 2
+        ORDER BY c.id;
+    """
+
+    result = SQLExecutor().evaluate(
+        rule,
+        fixture_dir,
+        workspace,
+        query,
+    )
+
+    assert result.passed is False
+    assert result.failure_type == "schema_mismatch"
+    assert "Column mismatch" in result.error

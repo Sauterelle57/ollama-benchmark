@@ -18,6 +18,7 @@ class SQLExecutionResult:
     expected: list[dict]
     error: str | None
     execution_time_seconds: float
+    failure_type: str | None = None
 
 
 class SQLExecutor:
@@ -102,6 +103,22 @@ class SQLExecutor:
                 for row in cursor.fetchall()
             ]
 
+            actual_columns = [column[0] for column in cursor.description]
+            expected_columns = list(expected[0].keys()) if expected else []
+
+            if actual_columns != expected_columns:
+                return SQLExecutionResult(
+                    passed=False,
+                    actual=actual,
+                    expected=expected,
+                    error=(
+                        f"Column mismatch: expected {expected_columns}, "
+                        f"got {actual_columns}"
+                    ),
+                    execution_time_seconds=time.perf_counter() - start,
+                    failure_type="schema_mismatch",
+                )
+
             passed = self._compare(
                 actual,
                 expected,
@@ -112,8 +129,9 @@ class SQLExecutor:
                 passed=passed,
                 actual=actual,
                 expected=expected,
-                error=None if passed else "Result does not match expected output.",
+                error=None if passed else "Result values do not match.",
                 execution_time_seconds=time.perf_counter() - start,
+                failure_type=None if passed else "result_mismatch",
             )
 
         except (sqlite3.Error, ValueError) as error:
@@ -123,6 +141,7 @@ class SQLExecutor:
                 expected=expected,
                 error=str(error),
                 execution_time_seconds=time.perf_counter() - start,
+                failure_type="execution_error",
             )
 
         finally:
