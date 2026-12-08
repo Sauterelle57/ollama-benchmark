@@ -6,7 +6,7 @@ from ollama_benchmark.basic_evaluators import BasicEvaluator
 from ollama_benchmark.python_executor import PythonExecutor
 from ollama_benchmark.schemas import EvaluationRule
 from ollama_benchmark.sql_executor import SQLExecutor
-
+from ollama_benchmark.response_parser import ResponseParser
 
 class EvaluationDispatcher:
     """Select and execute the appropriate evaluation method."""
@@ -15,6 +15,7 @@ class EvaluationDispatcher:
         self.sql_executor = SQLExecutor()
         self.basic_evaluator = BasicEvaluator()
         self.python_executor = PythonExecutor()
+        self.response_parser = ResponseParser()
 
     def evaluate(
         self,
@@ -26,19 +27,23 @@ class EvaluationDispatcher:
         """Evaluate a generated response using the configured method."""
 
         if rule.method == "code_execution" and rule.language == "python":
+            parsed_response = self.response_parser.parse_code(response)
+
             return self.python_executor.evaluate(
                 rule=rule,
                 dataset_dir=dataset_dir,
                 workspace_dir=workspace_dir,
-                response=response,
+                response=parsed_response,
             )
 
         if rule.method == "sql_execution":
+            parsed_response = self.response_parser.parse_sql(response)
+
             return self.sql_executor.evaluate(
                 rule=rule,
                 dataset_dir=dataset_dir,
                 workspace_dir=workspace_dir,
-                query=response,
+                query=parsed_response,
             )
 
         if rule.method == "exact_match":

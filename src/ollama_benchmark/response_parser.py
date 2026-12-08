@@ -27,3 +27,24 @@ class ResponseParser:
             raise ValueError("No SQL query found in model response.")
 
         return response
+
+
+    @staticmethod
+    def parse_code(response: str) -> str:
+        """Extract code from a Markdown code block."""
+
+        response = response.strip()
+
+        if not response:
+            raise ValueError("Model response cannot be empty.")
+
+        if response.startswith("```") and response.endswith("```"):
+            lines = response.splitlines()
+            response = "\n".join(lines[1:-1])
+
+        response = response.strip()
+
+        if not response:
+            raise ValueError("No code found in model response.")
+
+        return response

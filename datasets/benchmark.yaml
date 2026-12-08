@@ -26,8 +26,13 @@ datasets:
         type: "coding"
 
         prompt: |
-          Write a Python function named filter_even
-          that returns only even numbers from a list.
+          Implement a Python function named filter_even(numbers).
+
+          Requirements:
+          - Return a new list containing only even numbers.
+          - Do not modify the input list.
+          - Return only the Python function.
+          - Do not include Markdown, explanations or examples.
 
         evaluation:
           - method: "code_execution"
