@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from ollama_benchmark.basic_evaluators import BasicEvaluator
+from ollama_benchmark.python_executor import PythonExecutor
 from ollama_benchmark.schemas import EvaluationRule
 from ollama_benchmark.sql_executor import SQLExecutor
 
@@ -13,6 +14,7 @@ class EvaluationDispatcher:
     def __init__(self):
         self.sql_executor = SQLExecutor()
         self.basic_evaluator = BasicEvaluator()
+        self.python_executor = PythonExecutor()
 
     def evaluate(
         self,
@@ -22,6 +24,14 @@ class EvaluationDispatcher:
         response: str,
     ):
         """Evaluate a generated response using the configured method."""
+
+        if rule.method == "code_execution" and rule.language == "python":
+            return self.python_executor.evaluate(
+                rule=rule,
+                dataset_dir=dataset_dir,
+                workspace_dir=workspace_dir,
+                response=response,
+            )
 
         if rule.method == "sql_execution":
             return self.sql_executor.evaluate(
