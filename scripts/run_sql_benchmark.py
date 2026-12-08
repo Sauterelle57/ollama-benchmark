@@ -3,7 +3,10 @@
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
-
+from ollama_benchmark.system_monitor import (
+    SystemMonitor,
+    summarize_samples,
+)
 from ollama_benchmark.dataset_loader import DatasetLoader
 from ollama_benchmark.ollama_client import OllamaClient
 from ollama_benchmark.response_parser import ResponseParser
@@ -59,45 +62,49 @@ Database schema:
 {schema}
 """
 
-    # 3. Generate response
-    with OllamaClient() as client:
-        print(f"Model: {MODEL}")
-        print(f"Test: {test.name}")
-        print("Generating...")
+    # 3. Generate response and monitor system resources
+    with SystemMonitor(interval=0.2) as monitor:
+        with OllamaClient() as client:
+            print(f"Model: {MODEL}")
+            print(f"Test: {test.name}")
+            print("Generating...")
 
-        generation = client.generate(
-            model=MODEL,
-            prompt=prompt,
-            options=GENERATION_OPTIONS,
-            think=THINK,
-            keep_alive="5m",
-        )
+            generation = client.generate(
+                model=MODEL,
+                prompt=prompt,
+                options=GENERATION_OPTIONS,
+                think=THINK,
+                keep_alive="5m",
+            )
 
-        models = client.list_models()
+            models = client.list_models()
 
-    raw_response = generation["response"]
+        raw_response = generation["response"]
 
-    # 4. Parse response
-    query = ResponseParser.parse_sql(raw_response)
+        # 4. Parse response
+        query = ResponseParser.parse_sql(raw_response)
 
-    # 5. Evaluate SQL
-    import tempfile
+        # 5. Evaluate SQL
+        import tempfile
 
-    with tempfile.TemporaryDirectory() as temp_dir:
-        evaluation = SQLExecutor().evaluate(
-            rule=rule,
-            dataset_dir=DATASET_PATH.parent,
-            workspace_dir=temp_dir,
-            query=query,
-        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            evaluation = SQLExecutor().evaluate(
+                rule=rule,
+                dataset_dir=DATASET_PATH.parent,
+                workspace_dir=temp_dir,
+                query=query,
+            )
 
-    # 6. Retrieve model digest
+    # 6. Summarize system metrics
+    system_summary = summarize_samples(monitor.samples)
+
+    # 7. Retrieve model digest
     model_info = next(
         (item for item in models if item["name"] == MODEL),
         {},
     )
 
-    # 7. Calculate generation speed
+    # 8. Calculate generation speed
     eval_duration = generation.get("eval_duration", 0)
     eval_count = generation.get("eval_count", 0)
 
@@ -107,11 +114,12 @@ Database schema:
         else None
     )
 
-    # 8. Build structured result
+    # 9. Build structured result
     result = BenchmarkRunResult(
         run_id=uuid4(),
         experiment_id=uuid4(),
         timestamp=datetime.now(timezone.utc),
+        system=system_summary,
 
         benchmark=BenchmarkInfo(
             name="ollama-benchmark",
@@ -162,12 +170,12 @@ Database schema:
         ),
     )
 
-    # 9. Save result
+    # 10. Save result
     collector = ResultCollector()
 
     file_path = collector.save(result)
 
-    # 10. Display summary
+    # 11. Display summary
     print("\n=== Benchmark result ===")
     print("Passed:", result.evaluation.passed)
     print("Failure:", result.evaluation.failure_type)

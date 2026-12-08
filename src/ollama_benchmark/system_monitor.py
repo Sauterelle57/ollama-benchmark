@@ -3,6 +3,7 @@
 import threading
 import time
 from datetime import datetime, timezone
+from statistics import fmean
 
 import psutil
 import pynvml
@@ -124,3 +125,68 @@ class SystemMonitor:
 
     def __exit__(self, exc_type, exc_value, traceback):
         self.stop()
+
+def summarize_samples(samples: list[dict]) -> dict:
+    """Summarize collected system metrics."""
+
+    if not samples:
+        return {
+            "cpu": None,
+            "ram": None,
+            "gpu": {"devices": []},
+        }
+
+    cpu_values = [sample["cpu_percent"] for sample in samples]
+    ram_values = [sample["ram_used_gb"] for sample in samples]
+
+    gpu_devices = {}
+
+    for sample in samples:
+        for gpu in sample["gpus"]:
+            index = gpu["index"]
+            gpu_devices.setdefault(index, []).append(gpu)
+
+    devices = []
+
+    for index, metrics in gpu_devices.items():
+        utilization = [
+            item["utilization_percent"]
+            for item in metrics
+            if item["utilization_percent"] is not None
+        ]
+
+        temperatures = [
+            item["temperature_c"]
+            for item in metrics
+            if item["temperature_c"] is not None
+        ]
+
+        devices.append({
+            "index": index,
+            "avg_utilization_percent": (
+                round(fmean(utilization), 2) if utilization else None
+            ),
+            "max_utilization_percent": (
+                max(utilization) if utilization else None
+            ),
+            "max_vram_used_gb": max(
+                item["vram_used_gb"] for item in metrics
+            ),
+            "max_temperature_c": (
+                max(temperatures) if temperatures else None
+            ),
+        })
+
+    return {
+        "cpu": {
+            "avg_percent": round(fmean(cpu_values), 2),
+            "max_percent": max(cpu_values),
+        },
+        "ram": {
+            "avg_used_gb": round(fmean(ram_values), 2),
+            "max_used_gb": max(ram_values),
+        },
+        "gpu": {
+            "devices": devices,
+        },
+    }
