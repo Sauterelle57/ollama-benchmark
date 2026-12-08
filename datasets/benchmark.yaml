@@ -43,3 +43,39 @@ datasets:
 
               - input: [[1, 3, 5]]
                 expected_output: []
+
+  - id: "sql"
+    name: "SQL"
+    category: "database"
+
+    tests:
+      - id: "sql_001"
+        name: "Find customers with multiple orders"
+        language: "en"
+        difficulty: "easy"
+        type: "coding"
+
+        prompt: |
+          Write a SQLite query that returns customers who have placed
+          at least two orders.
+
+          The result must contain exactly these columns:
+          - customer_id
+          - name
+          - order_count
+
+          Sort the results by customer_id in ascending order.
+
+          Return only the SQL query, without Markdown code fences
+          or explanations.
+
+        evaluation:
+          - method: "sql_execution"
+            language: "sql"
+            engine: "sqlite"
+            schema_file: "fixtures/sql/customers/schema.sql"
+            data_file: "fixtures/sql/customers/data.sql"
+            expected_file: "fixtures/sql/customers/expected.json"
+            query_file: "fixtures/sql/customers/query.sql"
+            order_matters: true
+            timeout_seconds: 10
