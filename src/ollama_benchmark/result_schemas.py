@@ -14,6 +14,7 @@ class StrictModel(BaseModel):
 
 
 class BenchmarkInfo(StrictModel):
+    id: str
     name: str
     version: str
     dataset_id: str
@@ -47,16 +48,17 @@ class EvaluationData(StrictModel):
     error: str | None = None
     actual: Any | None = None
     expected: Any | None = None
+    execution_time_seconds: float | None = None
 
 
 class PerformanceData(StrictModel):
+    total_duration_ns: int | None = None
     load_duration_ns: int | None = None
     prompt_eval_duration_ns: int | None = None
     eval_duration_ns: int | None = None
     prompt_eval_count: int | None = None
     eval_count: int | None = None
     generation_tokens_per_second: float | None = None
-    execution_time_seconds: float | None = None
 
 
 class SystemSnapshot(StrictModel):

@@ -15,6 +15,7 @@ def benchmark_result():
         experiment_id=uuid4(),
         timestamp=datetime(2026, 12, 8, 19, 45, tzinfo=timezone.utc),
         benchmark={
+            "id": "ollama-model-benchmark",
             "name": "ollama-benchmark",
             "version": "1.0",
             "dataset_id": "sql",

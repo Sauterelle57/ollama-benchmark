@@ -16,6 +16,7 @@ def valid_result():
         "experiment_id": uuid4(),
         "timestamp": datetime.now(timezone.utc),
         "benchmark": {
+            "id": "ollama-model-benchmark",
             "name": "ollama-benchmark",
             "version": "1.0",
             "dataset_id": "sql",
@@ -45,6 +46,7 @@ def valid_result():
             "error": None,
             "actual": [{"id": 1}],
             "expected": [{"id": 1}],
+            "execution_time_seconds": 0.002,
         },
         "performance": {
             "load_duration_ns": 4458000000,
@@ -53,7 +55,6 @@ def valid_result():
             "prompt_eval_count": 144,
             "eval_count": 90,
             "generation_tokens_per_second": 149.37,
-            "execution_time_seconds": 0.002,
         },
     }
 

@@ -99,6 +99,20 @@ class BenchmarkRunner:
 
         print(f"\n=== Model: {model} ===")
 
+        model_info = next(
+            (
+                item
+                for item in self.ollama_client.list_models()
+                if item["name"] == model
+            ),
+            None,
+        )
+
+        if model_info is None:
+            raise ValueError(f"Model '{model}' not found in Ollama.")
+
+        model_digest = model_info["digest"]
+
         already_loaded = self.model_manager.is_loaded(model)
 
         if not already_loaded:
@@ -152,55 +166,30 @@ class BenchmarkRunner:
                     system_summary = summarize_samples(samples)
 
                     # Calculate average performance metrics.
-                    tokens_per_second = [
-                        result["eval_count"] / result["eval_duration"] * 1_000_000_000
-                        for result in performance_results
-                        if result.get("eval_duration", 0) > 0
-                    ]
-
-                    load_durations = [
-                        result["load_duration"] / 1_000_000_000
-                        for result in performance_results
-                    ]
-
-                    prompt_durations = [
-                        result["prompt_eval_duration"] / 1_000_000_000
-                        for result in performance_results
-                    ]
-
-                    generation_durations = [
-                        result["eval_duration"] / 1_000_000_000
-                        for result in performance_results
-                    ]
+                    performance_summary = self.summarize_performance(performance_results)
 
                     print("\nAverage performance:")
-                    print(f"Load: {mean(load_durations):.3f}s")
-                    print(f"Prompt processing: {mean(prompt_durations):.3f}s")
-                    print(f"Generation: {mean(generation_durations):.3f}s")
 
-                    if tokens_per_second:
-                        print(f"Generation speed: {mean(tokens_per_second):.2f} tokens/s")
+                    if performance_summary.load_duration_ns is not None:
+                        print(f"Load: {performance_summary.load_duration_ns / 1e9:.3f}s")
 
-                    print("\nSystem resource usage:")
-
-                    if system_summary["cpu"]:
+                    if performance_summary.prompt_eval_duration_ns is not None:
                         print(
-                            f"CPU average: "
-                            f"{system_summary['cpu']['avg_percent']:.1f}%"
+                            f"Prompt processing: "
+                            f"{performance_summary.prompt_eval_duration_ns / 1e9:.3f}s"
                         )
 
-                    if system_summary["ram"]:
+                    if performance_summary.eval_duration_ns is not None:
                         print(
-                            f"RAM average: "
-                            f"{system_summary['ram']['avg_used_gb']:.2f} GB"
+                            f"Generation: "
+                            f"{performance_summary.eval_duration_ns / 1e9:.3f}s"
                         )
 
-                    for gpu in system_summary["gpu"]["devices"]:
-                        print(f"GPU {gpu['index']}:")
-                        print(f"  Average utilization: {gpu['avg_utilization_percent']:.1f}%")
-                        print(f"  Maximum VRAM: {gpu['max_vram_used_gb']:.2f} GB")
-                        print(f"  Maximum temperature: {gpu['max_temperature_c']} °C")
-
+                    if performance_summary.generation_tokens_per_second is not None:
+                        print(
+                            f"Generation speed: "
+                            f"{performance_summary.generation_tokens_per_second:.2f} tokens/s"
+                        )
                     # 2. Quality benchmark
                     print(f"\n=== Quality ({repetitions['quality']} run(s)) ===")
 
@@ -230,6 +219,23 @@ class BenchmarkRunner:
                                     response=quality_response["response"],
                                 )
 
+                            run_result = self.build_run_result(
+                                model=model,
+                                model_digest=model_digest,
+                                experiment_id=experiment_id,
+                                dataset=dataset,
+                                test=test,
+                                rule=rule,
+                                raw_response=quality_response["response"],
+                                evaluation_result=result,
+                                performance=performance_summary,
+                                system_summary=system_summary,
+                            )
+
+                            saved_path = self.result_collector.save(run_result)
+
+                            print(f"Saved result: {saved_path}")
+
                             print("Passed:", result.passed)
                             print("Failure:", result.failure_type)
                             print("Error:", result.error)
@@ -238,6 +244,128 @@ class BenchmarkRunner:
             if not already_loaded:
                 print(f"\nUnloading model: {model}")
                 self.model_manager.unload_model(model)
+
+
+    def get_model_digest(self, model: str) -> str | None:
+        """Return the digest of a locally available Ollama model."""
+        models = self.ollama_client.list_models()
+
+        for item in models:
+            if item.get("name") == model:
+                return item.get("digest")
+
+        return None
+
+
+    def build_run_result(
+        self,
+        model: str,
+        model_digest: str | None,
+        experiment_id: UUID,
+        dataset,
+        test,
+        rule,
+        raw_response: str,
+        evaluation_result,
+        performance: PerformanceData,
+        system_summary: dict,
+    ) -> BenchmarkRunResult:
+        """Build a structured result for one evaluation."""
+
+        # Parse the response according to the evaluation method.
+        parsed_response = None
+
+        if rule.method == "sql_execution":
+            parsed_response = self.response_parser.parse_sql(raw_response)
+
+        elif rule.method == "code_execution" and rule.language == "python":
+            parsed_response = self.response_parser.parse_code(raw_response)
+
+        # Benchmark information.
+        benchmark_info = BenchmarkInfo(
+            id=self.benchmark.benchmark.id,
+            name=self.benchmark.benchmark.description,
+            version=self.benchmark.benchmark.version,
+            dataset_id=dataset.id,
+            test_id=test.id,
+            test_name=test.name,
+            language=test.language,
+            difficulty=test.difficulty,
+        )
+
+        # Generation configuration.
+        config = self.benchmark.defaults.generation
+
+        return BenchmarkRunResult(
+            run_id=uuid4(),
+            experiment_id=experiment_id,
+            timestamp=datetime.now(timezone.utc),
+            benchmark=benchmark_info,
+            model=ModelInfo(
+                name=model,
+                digest=model_digest,
+            ),
+            generation=GenerationParameters(
+                temperature=config.temperature,
+                seed=config.seed,
+                num_predict=config.num_predict,
+                think=False,
+            ),
+            response=ResponseData(
+                raw=raw_response,
+                parsed=parsed_response,
+            ),
+            evaluation=EvaluationData(
+                method=rule.method,
+                passed=evaluation_result.passed,
+                failure_type=evaluation_result.failure_type,
+                error=evaluation_result.error,
+                actual=evaluation_result.actual,
+                expected=evaluation_result.expected,
+                execution_time_seconds=getattr(
+                    evaluation_result,
+                    "execution_time_seconds",
+                    None,
+                ),
+            ),
+            performance=performance,
+            system=SystemSnapshot(
+                cpu=system_summary.get("cpu"),
+                ram=system_summary.get("ram"),
+                gpu=system_summary.get("gpu"),
+            ),
+        )
+
+
+    def summarize_performance(self, results: list[dict]) -> PerformanceData:
+        """Calculate average performance metrics across repetitions."""
+
+        def average(key: str) -> int | None:
+            values = [result[key] for result in results if result.get(key) is not None]
+            return round(mean(values)) if values else None
+
+        total_eval_count = sum(
+            result.get("eval_count", 0) for result in results
+        )
+        total_eval_duration = sum(
+            result.get("eval_duration", 0) for result in results
+        )
+
+        tokens_per_second = (
+            total_eval_count / total_eval_duration * 1_000_000_000
+            if total_eval_duration > 0
+            else None
+        )
+
+        return PerformanceData(
+            total_duration_ns=average("total_duration"),
+            load_duration_ns=average("load_duration"),
+            prompt_eval_duration_ns=average("prompt_eval_duration"),
+            eval_duration_ns=average("eval_duration"),
+            prompt_eval_count=average("prompt_eval_count"),
+            eval_count=average("eval_count"),
+            generation_tokens_per_second=tokens_per_second,
+        )
 
 
     def generate_response(
