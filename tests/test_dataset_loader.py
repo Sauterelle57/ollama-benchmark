@@ -51,3 +51,115 @@ def test_load_malformed_yaml(tmp_path):
 
     with pytest.raises(Exception):
         loader.load(dataset_file)
+
+
+def test_load_validates_existing_project_template(tmp_path):
+    from ollama_benchmark.dataset_loader import DatasetLoader
+
+    fixtures = tmp_path / "fixtures" / "react" / "counter"
+    fixtures.mkdir(parents=True)
+
+    dataset = tmp_path / "benchmark.yaml"
+    dataset.write_text(
+        """
+benchmark:
+  id: test
+  version: "1.0"
+  description: Test
+datasets:
+  - id: react
+    name: React
+    category: frontend
+    tests:
+      - id: react_001
+        name: Counter
+        language: en
+        difficulty: easy
+        type: coding
+        prompt: Create a counter.
+        evaluation:
+          - method: unit_tests
+            runtime: node
+            project_template: fixtures/react/counter
+            generated_files:
+              - src/Counter.tsx
+            test_command: npx vitest run
+""",
+        encoding="utf-8",
+    )
+
+    result = DatasetLoader().load(dataset)
+
+    assert result.datasets[0].tests[0].id == "react_001"
+
+
+def test_load_rejects_missing_project_template(tmp_path):
+    from ollama_benchmark.dataset_loader import DatasetLoader
+
+    dataset = tmp_path / "benchmark.yaml"
+    dataset.write_text(
+        """
+benchmark:
+  id: test
+  version: "1.0"
+  description: Test
+datasets:
+  - id: react
+    name: React
+    category: frontend
+    tests:
+      - id: react_001
+        name: Counter
+        language: en
+        difficulty: easy
+        type: coding
+        prompt: Create a counter.
+        evaluation:
+          - method: unit_tests
+            runtime: node
+            project_template: fixtures/missing
+            generated_files:
+              - src/Counter.tsx
+            test_command: npx vitest run
+""",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="Directory not found"):
+        DatasetLoader().load(dataset)
+
+
+def test_load_rejects_path_outside_dataset_directory(tmp_path):
+    from ollama_benchmark.dataset_loader import DatasetLoader
+
+    dataset = tmp_path / "benchmark.yaml"
+    dataset.write_text(
+        """
+benchmark:
+  id: test
+  version: "1.0"
+  description: Test
+datasets:
+  - id: sql
+    name: SQL
+    category: database
+    tests:
+      - id: sql_001
+        name: Query
+        language: en
+        difficulty: easy
+        type: coding
+        prompt: Write a query.
+        evaluation:
+          - method: sql_execution
+            engine: sqlite
+            schema_file: ../outside.sql
+            data_file: data.sql
+            expected_file: expected.json
+            query_file: query.sql
+""",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="Path escapes"):
+        DatasetLoader().load(dataset)
