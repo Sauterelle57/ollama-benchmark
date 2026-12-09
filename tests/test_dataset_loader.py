@@ -11,9 +11,10 @@ def test_load_valid_dataset():
 
     assert benchmark.benchmark.id == "ollama-model-benchmark"
     assert benchmark.benchmark.version == "1.0"
-    assert len(benchmark.datasets) == 2
+    assert len(benchmark.datasets) == 3
     assert benchmark.datasets[0].id == "python"
     assert benchmark.datasets[1].id == "sql"
+    assert benchmark.datasets[2].id == "javascript"
 
     test = benchmark.datasets[0].tests[0]
 

@@ -5,6 +5,8 @@ from uuid import UUID, uuid4
 from tempfile import TemporaryDirectory
 from statistics import mean
 from datetime import datetime, timezone
+from unittest.mock import MagicMock
+from types import SimpleNamespace
 
 from ollama_benchmark.dataset_loader import DatasetLoader
 from ollama_benchmark.result_collector import ResultCollector
@@ -85,10 +87,14 @@ class BenchmarkRunner:
         print(f"Repetitions: {self.get_repetitions()}")
 
         for model in models:
-            self.run_model(model, experiment_id)
+            try:
+                self.run_model(model, experiment_id)
+
+            except Exception as error:
+                print(f"\nBenchmark failed for model '{model}': {error}")
+                continue
 
         return experiment_id
-
 
     def run_model(
         self,
@@ -211,13 +217,11 @@ class BenchmarkRunner:
                         for index, rule in enumerate(test.evaluation, start=1):
                             print(f"\nEvaluation {index}: {rule.method}")
 
-                            with TemporaryDirectory() as workspace:
-                                result = self.evaluation_dispatcher.evaluate(
-                                    rule=rule,
-                                    dataset_dir=dataset_dir,
-                                    workspace_dir=Path(workspace),
-                                    response=quality_response["response"],
-                                )
+                            result = self._evaluate_rule(
+                                rule=rule,
+                                dataset_dir=dataset_dir,
+                                response=quality_response["response"],
+                            )
 
                             run_result = self.build_run_result(
                                 model=model,
@@ -245,7 +249,6 @@ class BenchmarkRunner:
                 print(f"\nUnloading model: {model}")
                 self.model_manager.unload_model(model)
 
-
     def get_model_digest(self, model: str) -> str | None:
         """Return the digest of a locally available Ollama model."""
         models = self.ollama_client.list_models()
@@ -255,7 +258,6 @@ class BenchmarkRunner:
                 return item.get("digest")
 
         return None
-
 
     def build_run_result(
         self,
@@ -278,7 +280,10 @@ class BenchmarkRunner:
         if rule.method == "sql_execution":
             parsed_response = self.response_parser.parse_sql(raw_response)
 
-        elif rule.method == "code_execution" and rule.language == "python":
+        elif rule.method == "code_execution" and rule.language in (
+            "python",
+            "javascript",
+        ):
             parsed_response = self.response_parser.parse_code(raw_response)
 
         # Benchmark information.
@@ -336,7 +341,6 @@ class BenchmarkRunner:
             ),
         )
 
-
     def summarize_performance(self, results: list[dict]) -> PerformanceData:
         """Calculate average performance metrics across repetitions."""
 
@@ -351,9 +355,47 @@ class BenchmarkRunner:
             result.get("eval_duration", 0) for result in results
         )
 
-        tokens_per_second = (
+        total_prompt_count = sum(
+            result.get("prompt_eval_count", 0)
+            for result in results
+        )
+
+        total_prompt_duration = sum(
+            result.get("prompt_eval_duration", 0)
+            for result in results
+        )
+
+        total_eval_count = sum(
+            result.get("eval_count", 0)
+            for result in results
+        )
+
+        total_eval_duration = sum(
+            result.get("eval_duration", 0)
+            for result in results
+        )
+
+        total_duration = sum(
+            result.get("total_duration", 0)
+            for result in results
+        )
+
+        prompt_tokens_per_second = (
+            total_prompt_count / total_prompt_duration * 1_000_000_000
+            if total_prompt_duration > 0
+            else None
+        )
+
+        generation_tokens_per_second = (
             total_eval_count / total_eval_duration * 1_000_000_000
             if total_eval_duration > 0
+            else None
+        )
+
+        total_tokens_per_second = (
+            (total_prompt_count + total_eval_count)
+            / total_duration * 1_000_000_000
+            if total_duration > 0
             else None
         )
 
@@ -364,9 +406,10 @@ class BenchmarkRunner:
             eval_duration_ns=average("eval_duration"),
             prompt_eval_count=average("prompt_eval_count"),
             eval_count=average("eval_count"),
-            generation_tokens_per_second=tokens_per_second,
+            prompt_tokens_per_second=prompt_tokens_per_second,
+            generation_tokens_per_second=generation_tokens_per_second,
+            total_tokens_per_second=total_tokens_per_second,
         )
-
 
     def generate_response(
         self,
@@ -388,3 +431,32 @@ class BenchmarkRunner:
             keep_alive="10m",
             think=False,
         )
+
+    def _evaluate_rule(
+        self,
+        rule,
+        dataset_dir: Path,
+        response: str,
+    ):
+        """Evaluate one rule without interrupting the benchmark."""
+
+        try:
+            with TemporaryDirectory() as workspace:
+                return self.evaluation_dispatcher.evaluate(
+                    rule=rule,
+                    dataset_dir=dataset_dir,
+                    workspace_dir=Path(workspace),
+                    response=response,
+                )
+
+        except Exception as error:
+            print(f"Evaluation failed: {error}")
+
+            return SimpleNamespace(
+                passed=False,
+                failure_type="evaluation_error",
+                error=str(error),
+                actual=None,
+                expected=None,
+                execution_time_seconds=None,
+            )

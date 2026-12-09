@@ -52,3 +52,45 @@ def test_unsupported_method_raises_error():
             workspace_dir="/tmp/benchmark",
             response="Hello",
         )
+
+def test_javascript_execution_is_dispatched():
+    dispatcher = EvaluationDispatcher()
+    dispatcher.javascript_executor = MagicMock()
+
+    rule = EvaluationRule(
+        method="code_execution",
+        language="javascript",
+        entrypoint="removeDuplicates",
+        test_cases=[
+            {
+                "input": [[1, 2, 2, 3]],
+                "expected_output": [1, 2, 3],
+            }
+        ],
+    )
+
+    response = """```javascript
+function removeDuplicates(values) {
+    return [...new Set(values)];
+}
+module.exports = { removeDuplicates };
+```"""
+
+    dispatcher.evaluate(
+        rule=rule,
+        dataset_dir="datasets",
+        workspace_dir="/tmp/benchmark",
+        response=response,
+    )
+
+    dispatcher.javascript_executor.evaluate.assert_called_once_with(
+        rule=rule,
+        dataset_dir="datasets",
+        workspace_dir="/tmp/benchmark",
+        response=(
+            "function removeDuplicates(values) {\n"
+            "    return [...new Set(values)];\n"
+            "}\n"
+            "module.exports = { removeDuplicates };"
+        ),
+    )

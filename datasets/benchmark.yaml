@@ -187,3 +187,86 @@ datasets:
             query_file: "fixtures/sql/customers/query.sql"
             order_matters: true
             timeout_seconds: 10
+
+  - id: javascript
+    name: JavaScript
+    category: frontend
+    tests:
+      - id: js_001
+        name: Remove duplicates from an array
+        language: en
+        difficulty: easy
+        type: coding
+        prompt: |
+          Write a JavaScript function named `removeDuplicates` that takes
+          an array and returns a new array with duplicate values removed.
+
+          Preserve the original order of elements.
+          Do not modify the input array.
+
+          Export the function using CommonJS:
+          module.exports = { removeDuplicates };
+
+          Return only the code, without Markdown or explanations.
+        evaluation:
+          - method: code_execution
+            language: javascript
+            entrypoint: removeDuplicates
+            test_cases:
+              - input: [[1, 2, 2, 3, 1, 4]]
+                expected_output: [1, 2, 3, 4]
+              - input: [[]]
+                expected_output: []
+              - input: [["a", "b", "a", "c", "b"]]
+                expected_output: ["a", "b", "c"]
+              - input: [[5, 5, 5]]
+                expected_output: [5]
+
+      - id: js_002
+        name: Grouper les objets par propriété
+        language: fr
+        difficulty: medium
+        type: coding
+        prompt: |
+          Écris une fonction JavaScript `groupByProperty` qui prend
+          un tableau d'objets et le nom d'une propriété.
+
+          La fonction doit retourner un objet dont les clés sont les
+          différentes valeurs de cette propriété et dont les valeurs
+          sont les tableaux d'objets correspondants.
+
+          Préserve l'ordre initial des objets dans chaque groupe.
+          Ne modifie pas le tableau d'origine.
+
+          Exporte la fonction avec CommonJS :
+          module.exports = { groupByProperty };
+
+          Retourne uniquement le code, sans Markdown ni explications.
+        evaluation:
+          - method: code_execution
+            language: javascript
+            entrypoint: groupByProperty
+            test_cases:
+              - input:
+                  - - { name: Alice, team: A }
+                    - { name: Bob, team: B }
+                    - { name: Charlie, team: A }
+                  - team
+                expected_output:
+                  A:
+                    - { name: Alice, team: A }
+                    - { name: Charlie, team: A }
+                  B:
+                    - { name: Bob, team: B }
+              - input:
+                  - []
+                  - team
+                expected_output: {}
+              - input:
+                  - - { name: Alice, team: A }
+                    - { name: Bob, team: A }
+                  - team
+                expected_output:
+                  A:
+                    - { name: Alice, team: A }
+                    - { name: Bob, team: A }

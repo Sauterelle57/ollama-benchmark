@@ -54,11 +54,16 @@ class EvaluationData(StrictModel):
 class PerformanceData(StrictModel):
     total_duration_ns: int | None = None
     load_duration_ns: int | None = None
+
     prompt_eval_duration_ns: int | None = None
     eval_duration_ns: int | None = None
+
     prompt_eval_count: int | None = None
     eval_count: int | None = None
+
+    prompt_tokens_per_second: float | None = None
     generation_tokens_per_second: float | None = None
+    total_tokens_per_second: float | None = None
 
 
 class SystemSnapshot(StrictModel):
