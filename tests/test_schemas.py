@@ -98,3 +98,19 @@ def test_unknown_fields_are_rejected():
             method="human",
             unknown_field="invalid",
         )
+
+
+def test_valid_javascript_code_execution():
+    rule = EvaluationRule(
+        method="code_execution",
+        language="javascript",
+        entrypoint="removeDuplicates",
+        test_cases=[
+            {
+                "input": [[1, 2, 2, 3]],
+                "expected_output": [1, 2, 3],
+            }
+        ],
+    )
+
+    assert rule.language == "javascript"

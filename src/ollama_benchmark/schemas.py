@@ -110,8 +110,14 @@ class EvaluationRule(StrictModel):
                         f"unit_tests requires: {', '.join(missing)}"
                     )
 
-        if self.method == "code_execution" and not self.entrypoint:
-            raise ValueError("code_execution requires an entrypoint")
+        if self.method == "code_execution":
+            if self.language not in ("python", "javascript"):
+                raise ValueError(
+                    "code_execution supports only python and javascript"
+                )
+
+            if not self.entrypoint:
+                raise ValueError("code_execution requires an entrypoint")
 
         if self.method == "sql_execution":
             required = {
