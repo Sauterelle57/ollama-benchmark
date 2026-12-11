@@ -1,15 +1,15 @@
 """Execute and evaluate generated Python code."""
 
+import json
+import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-import json
-import subprocess
 from uuid import uuid4
-import time
 
 from ollama_benchmark.schemas import EvaluationRule
+
 
 @dataclass
 class PythonExecutionResult:
@@ -79,11 +79,15 @@ try:
             actual = function(*case["input"])
             expected = case.get("expected_output", case.get("expected"))
 
+            # Normalize both values to JSON-compatible structures.
+            actual_normalized = json.loads(json.dumps(actual, default=repr))
+            expected_normalized = json.loads(json.dumps(expected, default=repr))
+
             results.append({
                 "index": index,
-                "passed": actual == expected,
-                "actual": actual,
-                "expected": expected,
+                "passed": actual_normalized == expected_normalized,
+                "actual": actual_normalized,
+                "expected": expected_normalized,
                 "error": None,
             })
 

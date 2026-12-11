@@ -1,23 +1,18 @@
 """Orchestrate benchmark experiments."""
 
+from datetime import UTC, datetime
 from pathlib import Path
-from uuid import UUID, uuid4
-from tempfile import TemporaryDirectory
 from statistics import mean
-from datetime import datetime, timezone
-from unittest.mock import MagicMock
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from uuid import UUID, uuid4
 
 from ollama_benchmark.dataset_loader import DatasetLoader
-from ollama_benchmark.result_collector import ResultCollector
 from ollama_benchmark.evaluation_dispatcher import EvaluationDispatcher
 from ollama_benchmark.model_manager import ModelManager
 from ollama_benchmark.ollama_client import OllamaClient
 from ollama_benchmark.response_parser import ResponseParser
-from ollama_benchmark.system_monitor import (
-    SystemMonitor,
-    summarize_samples,
-)
+from ollama_benchmark.result_collector import ResultCollector
 from ollama_benchmark.result_schemas import (
     BenchmarkInfo,
     BenchmarkRunResult,
@@ -28,6 +23,11 @@ from ollama_benchmark.result_schemas import (
     ResponseData,
     SystemSnapshot,
 )
+from ollama_benchmark.system_monitor import (
+    SystemMonitor,
+    summarize_samples,
+)
+
 
 class BenchmarkRunner:
     """Orchestrate benchmark experiments across models and datasets."""
@@ -90,7 +90,7 @@ class BenchmarkRunner:
             try:
                 self.run_model(model, experiment_id)
 
-            except Exception as error:
+            except (RuntimeError, ValueError, OSError) as error:
                 print(f"\nBenchmark failed for model '{model}': {error}")
                 continue
 
@@ -304,7 +304,7 @@ class BenchmarkRunner:
         return BenchmarkRunResult(
             run_id=uuid4(),
             experiment_id=experiment_id,
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             benchmark=benchmark_info,
             model=ModelInfo(
                 name=model,
@@ -449,7 +449,7 @@ class BenchmarkRunner:
                     response=response,
                 )
 
-        except Exception as error:
+        except (RuntimeError, ValueError, TypeError, OSError) as error:
             print(f"Evaluation failed: {error}")
 
             return SimpleNamespace(

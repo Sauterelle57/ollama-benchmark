@@ -1,8 +1,7 @@
 """Periodic system resource monitoring."""
 
 import threading
-import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from statistics import fmean
 
 import psutil
@@ -71,7 +70,7 @@ class SystemMonitor:
         memory = psutil.virtual_memory()
 
         return {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "cpu_percent": psutil.cpu_percent(interval=None),
             "ram_used_gb": round(memory.used / 1024**3, 2),
             "ram_available_gb": round(memory.available / 1024**3, 2),

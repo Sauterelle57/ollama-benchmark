@@ -1,8 +1,8 @@
 """Pydantic schemas for benchmark datasets."""
 
+from pathlib import Path
 from typing import Any, Literal
 
-from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 

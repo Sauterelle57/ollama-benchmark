@@ -22,7 +22,7 @@ class DatasetLoader:
             data = yaml.safe_load(file)
 
         if not isinstance(data, dict):
-            raise ValueError("Dataset must contain a YAML object.")
+            raise TypeError("Dataset must contain a YAML object.")
 
         try:
             benchmark = BenchmarkFile.model_validate(data)

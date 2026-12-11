@@ -66,7 +66,7 @@ class SQLExecutor:
         expected = json.loads(expected_path.read_text(encoding="utf-8"))
 
         if not isinstance(expected, list):
-            raise ValueError("Expected SQL result must be a JSON array.")
+            raise TypeError("Expected SQL result must be a JSON array.")
 
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row

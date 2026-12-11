@@ -1,7 +1,7 @@
 """Hardware information collection for benchmark runs."""
 
 import platform
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import psutil
 import pynvml
@@ -91,7 +91,7 @@ def _get_gpu_info() -> list[dict]:
 def collect_hardware_info() -> dict:
     """Collect a snapshot of the machine's hardware."""
     return {
-        "collected_at": datetime.now(timezone.utc).isoformat(),
+        "collected_at": datetime.now(UTC).isoformat(),
         "system": {
             "platform": platform.platform(),
             "python_version": platform.python_version(),

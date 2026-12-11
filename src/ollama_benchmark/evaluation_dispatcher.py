@@ -3,11 +3,13 @@
 from pathlib import Path
 
 from ollama_benchmark.basic_evaluators import BasicEvaluator
+from ollama_benchmark.javascript_executor import JavaScriptExecutor
+from ollama_benchmark.node_project_executor import NodeProjectExecutor
 from ollama_benchmark.python_executor import PythonExecutor
+from ollama_benchmark.response_parser import ResponseParser
 from ollama_benchmark.schemas import EvaluationRule
 from ollama_benchmark.sql_executor import SQLExecutor
-from ollama_benchmark.response_parser import ResponseParser
-from ollama_benchmark.javascript_executor import JavaScriptExecutor
+
 
 class EvaluationDispatcher:
     """Select and execute the appropriate evaluation method."""
@@ -18,6 +20,7 @@ class EvaluationDispatcher:
         self.python_executor = PythonExecutor()
         self.response_parser = ResponseParser()
         self.javascript_executor = JavaScriptExecutor()
+        self.node_project_executor = NodeProjectExecutor()
 
     def evaluate(
         self,
@@ -46,6 +49,14 @@ class EvaluationDispatcher:
                 dataset_dir=dataset_dir,
                 workspace_dir=workspace_dir,
                 response=parsed_response,
+            )
+
+        if rule.method == "unit_tests" and rule.runtime == "node":
+            return self.node_project_executor.evaluate(
+                rule=rule,
+                dataset_dir=dataset_dir,
+                workspace_dir=workspace_dir,
+                response=response,
             )
 
         if rule.method == "sql_execution":
