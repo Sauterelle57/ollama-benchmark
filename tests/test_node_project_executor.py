@@ -1,8 +1,10 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from ollama_benchmark.node_project_executor import NodeProjectExecutor
+from ollama_benchmark.schemas import EvaluationRule
 
 
 @pytest.fixture
@@ -92,3 +94,37 @@ def test_prepare_workspace_rejects_path_traversal(
             response=response,
             generated_files=["../outside.ts"],
         )
+
+
+def test_evaluate_typescript_project(executor, tmp_path):
+    project_root = Path(__file__).resolve().parents[1]
+    dataset_dir = project_root / "datasets"
+
+    rule = EvaluationRule(
+        method="unit_tests",
+        language="typescript",
+        runtime="node",
+        project_template="templates/typescript",
+        generated_files=["src/solution.ts"],
+        test_command="npm test && npm run typecheck",
+        timeout_seconds=30,
+    )
+
+    response = json.dumps({
+        "src/solution.ts": (
+            "export function add(a: number, b: number): number { "
+            "return a + b; }"
+        )
+    })
+
+    result = executor.evaluate(
+        rule=rule,
+        dataset_dir=dataset_dir,
+        workspace_dir=tmp_path / "workspace",
+        response=response,
+    )
+
+    assert result.passed is True
+    assert result.failure_type is None
+    assert result.actual["returncode"] == 0
+    assert result.execution_time_seconds > 0

@@ -270,3 +270,37 @@ datasets:
                   A:
                     - { name: Alice, team: A }
                     - { name: Bob, team: A }
+
+  - id: typescript
+    name: TypeScript
+    category: frontend
+    tests:
+      - id: ts_001
+        name: Add two numbers
+        language: en
+        difficulty: easy
+        type: coding
+        prompt: |
+          Write an exported TypeScript function named `add` that takes
+          two numbers and returns their sum.
+
+          Return your generated files as a JSON object.
+          Each key must be a file path and each value must be
+          the complete file content as a string.
+
+          Example format:
+          {
+            "src/solution.ts": "export function example() {\\n  return 42;\\n}"
+          }
+
+          Generate only the files listed in the benchmark configuration.
+          Return valid JSON only, without Markdown or explanations.        
+        evaluation:
+          - method: unit_tests
+            language: typescript
+            runtime: node
+            project_template: templates/typescript
+            generated_files:
+              - src/solution.ts
+            test_command: npm test && npm run typecheck
+            timeout_seconds: 30

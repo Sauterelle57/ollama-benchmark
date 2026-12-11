@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -13,7 +13,7 @@ def benchmark_result():
     return BenchmarkRunResult(
         run_id=uuid4(),
         experiment_id=uuid4(),
-        timestamp=datetime(2026, 12, 8, 19, 45, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 12, 8, 19, 45, tzinfo=UTC),
         benchmark={
             "id": "ollama-model-benchmark",
             "name": "ollama-benchmark",

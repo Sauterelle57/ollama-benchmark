@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -14,7 +14,7 @@ def valid_result():
     return {
         "run_id": uuid4(),
         "experiment_id": uuid4(),
-        "timestamp": datetime.now(timezone.utc),
+        "timestamp": datetime.now(UTC),
         "benchmark": {
             "id": "ollama-model-benchmark",
             "name": "ollama-benchmark",

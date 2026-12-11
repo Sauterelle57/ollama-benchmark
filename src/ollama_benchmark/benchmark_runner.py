@@ -1,5 +1,6 @@
 """Orchestrate benchmark experiments."""
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import mean
@@ -285,6 +286,19 @@ class BenchmarkRunner:
             "javascript",
         ):
             parsed_response = self.response_parser.parse_code(raw_response)
+
+        elif rule.method == "unit_tests" and rule.runtime == "node":
+            try:
+                parsed_files = self.response_parser.parse_files(
+                    raw_response,
+                    rule.generated_files,
+                )
+                parsed_response = json.dumps(
+                    parsed_files,
+                    ensure_ascii=False,
+                )
+            except ValueError:
+                parsed_response = None
 
         # Benchmark information.
         benchmark_info = BenchmarkInfo(

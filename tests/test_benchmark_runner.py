@@ -24,7 +24,7 @@ def test_load_benchmark():
     benchmark = runner.load()
 
     assert benchmark.benchmark.id == "ollama-model-benchmark"
-    assert len(benchmark.datasets) == 3
+    assert len(benchmark.datasets) == 4
 
 
 def test_get_repetitions():

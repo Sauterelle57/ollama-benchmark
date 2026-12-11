@@ -103,6 +103,5 @@ def test_http_error_is_raised():
     def handler(request):
         return httpx.Response(404, json={"error": "model not found"})
 
-    with make_client(handler) as client:
-        with pytest.raises(httpx.HTTPStatusError):
-            client.show_model("unknown:model")
+    with make_client(handler) as client, pytest.raises(httpx.HTTPStatusError):
+        client.show_model("unknown:model")

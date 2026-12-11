@@ -1,6 +1,7 @@
 """Tests for the benchmark dataset loader."""
 
 import pytest
+import yaml
 
 from ollama_benchmark.dataset_loader import DatasetLoader
 
@@ -11,10 +12,11 @@ def test_load_valid_dataset():
 
     assert benchmark.benchmark.id == "ollama-model-benchmark"
     assert benchmark.benchmark.version == "1.0"
-    assert len(benchmark.datasets) == 3
+    assert len(benchmark.datasets) == 4
     assert benchmark.datasets[0].id == "python"
     assert benchmark.datasets[1].id == "sql"
     assert benchmark.datasets[2].id == "javascript"
+    assert benchmark.datasets[3].id == "typescript"
 
     test = benchmark.datasets[0].tests[0]
 
@@ -52,7 +54,7 @@ def test_load_malformed_yaml(tmp_path):
 
     loader = DatasetLoader()
 
-    with pytest.raises(Exception):
+    with pytest.raises(yaml.YAMLError):
         loader.load(dataset_file)
 
 
