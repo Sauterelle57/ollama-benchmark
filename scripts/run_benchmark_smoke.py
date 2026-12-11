@@ -2,7 +2,6 @@
 
 from ollama_benchmark.benchmark_runner import BenchmarkRunner
 
-
 MODEL = "gemma4:latest"
 DATASET_ID = "typescript"
 TEST_ID = "ts_001"

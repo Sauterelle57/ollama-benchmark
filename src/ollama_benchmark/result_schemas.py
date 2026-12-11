@@ -54,6 +54,7 @@ class EvaluationData(StrictModel):
 class PerformanceData(StrictModel):
     total_duration_ns: int | None = None
     load_duration_ns: int | None = None
+    cold_load_duration_ns: int | None = None
 
     prompt_eval_duration_ns: int | None = None
     eval_duration_ns: int | None = None

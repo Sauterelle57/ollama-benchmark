@@ -1,12 +1,9 @@
 """Run and save a single SQL benchmark test."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
-from ollama_benchmark.system_monitor import (
-    SystemMonitor,
-    summarize_samples,
-)
+
 from ollama_benchmark.dataset_loader import DatasetLoader
 from ollama_benchmark.ollama_client import OllamaClient
 from ollama_benchmark.response_parser import ResponseParser
@@ -21,7 +18,10 @@ from ollama_benchmark.result_schemas import (
     ResponseData,
 )
 from ollama_benchmark.sql_executor import SQLExecutor
-
+from ollama_benchmark.system_monitor import (
+    SystemMonitor,
+    summarize_samples,
+)
 
 # Configuration
 DATASET_PATH = Path("datasets/benchmark.yaml")
@@ -118,7 +118,7 @@ Database schema:
     result = BenchmarkRunResult(
         run_id=uuid4(),
         experiment_id=uuid4(),
-        timestamp=datetime.now(timezone.utc),
+        timestamp=datetime.now(UTC),
         system=system_summary,
 
         benchmark=BenchmarkInfo(

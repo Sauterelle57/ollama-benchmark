@@ -1,7 +1,7 @@
 """Run and save a single JavaScript benchmark test."""
 
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -22,7 +22,6 @@ from ollama_benchmark.system_monitor import (
     SystemMonitor,
     summarize_samples,
 )
-
 
 # Configuration
 DATASET_PATH = Path("datasets/benchmark.yaml")
@@ -105,7 +104,7 @@ def main():
     result = BenchmarkRunResult(
         run_id=uuid4(),
         experiment_id=uuid4(),
-        timestamp=datetime.now(timezone.utc),
+        timestamp=datetime.now(UTC),
         system=system_summary,
 
         benchmark=BenchmarkInfo(

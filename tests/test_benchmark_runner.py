@@ -358,3 +358,15 @@ def test_summarize_performance_handles_zero_durations():
     assert result.prompt_tokens_per_second is None
     assert result.generation_tokens_per_second is None
     assert result.total_tokens_per_second is None
+
+
+def test_performance_data_stores_cold_load_duration():
+    performance = PerformanceData(
+        cold_load_duration_ns=2_500_000_000,
+        load_duration_ns=0,
+        generation_tokens_per_second=150.0,
+    )
+
+    assert performance.cold_load_duration_ns == 2_500_000_000
+    assert performance.load_duration_ns == 0
+

@@ -121,10 +121,12 @@ class BenchmarkRunner:
         model_digest = model_info["digest"]
 
         already_loaded = self.model_manager.is_loaded(model)
+        cold_load_duration_ns = None
 
         if not already_loaded:
             print("Loading model...")
-            self.model_manager.load_model(model)
+            load_result = self.model_manager.load_model(model)
+            cold_load_duration_ns = load_result.get("load_duration")
         else:
             print("Model already loaded.")
 
@@ -174,11 +176,15 @@ class BenchmarkRunner:
 
                     # Calculate average performance metrics.
                     performance_summary = self.summarize_performance(performance_results)
+                    performance_summary.cold_load_duration_ns = cold_load_duration_ns
 
                     print("\nAverage performance:")
 
-                    if performance_summary.load_duration_ns is not None:
-                        print(f"Load: {performance_summary.load_duration_ns / 1e9:.3f}s")
+                    if performance_summary.cold_load_duration_ns is not None:
+                        print(
+                            f"Cold load: "
+                            f"{performance_summary.cold_load_duration_ns / 1e9:.3f}s"
+                        )
 
                     if performance_summary.prompt_eval_duration_ns is not None:
                         print(
