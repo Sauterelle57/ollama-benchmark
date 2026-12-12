@@ -7,7 +7,9 @@ wheels/
 *.egg-info
 
 # Virtual environments
-.venv
+.venv/
 
-# Json results
+# Benchmark results
 results/raw/*/*.json
+results/reports/*/*.md
+results/reports/*/*.csv
