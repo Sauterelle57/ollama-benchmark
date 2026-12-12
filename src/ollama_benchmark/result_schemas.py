@@ -39,7 +39,7 @@ class GenerationParameters(StrictModel):
 class ResponseData(StrictModel):
     raw: str
     parsed: str | None = None
-
+    parse_error: str | None = None
 
 class EvaluationData(StrictModel):
     method: str

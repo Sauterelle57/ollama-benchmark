@@ -67,15 +67,15 @@ def test_generate_markdown():
 
     report = generator.generate_markdown(results)
 
-    assert "# Benchmark Report — gemma4:latest" in report
+    assert "# Benchmark Comparison Report" in report
     assert "## Experiment" in report
-    assert "## Global Results" in report
+    assert "## Model Comparison" in report
     assert "## Results by Dataset" in report
+    assert "## System Resources" in report
     assert "## Failed Tests" in report
 
-    assert "| Total tests | 9 |" in report
-    assert "| Passed | 8 |" in report
-    assert "| Failed | 1 |" in report
+    assert "| gemma4:latest |" in report
+    assert "| gemma4:latest | 9 | 8 | 1 | 88.89% |" in report
     assert "88.89%" in report
 
     assert "sql_001" in report
@@ -93,8 +93,9 @@ def test_save_report(tmp_path):
 
     content = report_path.read_text(encoding="utf-8")
 
-    assert "# Benchmark Report — gemma4:latest" in content
-    assert "| Total tests | 9 |" in content
+    assert "# Benchmark Comparison Report" in content
+    assert "## Model Comparison" in content
+    assert "gemma4:latest" in content
 
 
 def test_generate_markdown_includes_system_resources():
@@ -140,6 +141,31 @@ def test_export_csv(tmp_path):
     assert failed_rows[0]["failure_type"] == "schema_mismatch"
 
 
+def test_export_csv_includes_parse_error(tmp_path, monkeypatch):
+    generator = ReportGenerator(output_dir=tmp_path)
+    results = generator.load_results(EXPERIMENT_ID)
+
+    results[0].response.parse_error = "Unexpected generated files: ['src/add.ts']"
+
+    monkeypatch.setattr(
+        generator,
+        "load_results",
+        lambda experiment_id: results,
+    )
+
+    csv_path = generator.export_csv(EXPERIMENT_ID)
+
+    with csv_path.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+
+    assert "parse_error" in rows[0]
+    assert (
+        rows[0]["parse_error"]
+        == "Unexpected generated files: ['src/add.ts']"
+    )
+    assert rows[1]["parse_error"] == ""
+
+
 def test_export_csv_includes_cold_load_duration(tmp_path, monkeypatch):
     generator = ReportGenerator(output_dir=tmp_path)
     results = generator.load_results(EXPERIMENT_ID)
@@ -173,4 +199,86 @@ def test_calculate_statistics_counts_cold_load_once_per_model():
     stats = generator.calculate_statistics(results)
 
     assert stats["average_cold_load_duration_seconds"] == 3.0
+
+
+def test_generate_markdown_compares_multiple_models():
+    generator = ReportGenerator()
+    original_results = generator.load_results(EXPERIMENT_ID)
+
+    second_model_results = [
+        result.model_copy(
+            deep=True,
+            update={
+                "model": result.model.model_copy(
+                    update={
+                        "name": "qwen3.5:9b",
+                        "digest": "qwen-digest",
+                    }
+                ),
+                "evaluation": result.evaluation.model_copy(
+                    update={"passed": True, "failure_type": None, "error": None}
+                ),
+            },
+        )
+        for result in original_results
+    ]
+
+    results = original_results + second_model_results
+
+    report = generator.generate_markdown(results)
+
+    assert "# Benchmark Comparison Report" in report
+    assert "gemma4:latest" in report
+    assert "qwen3.5:9b" in report
+    assert "## Model Comparison" in report
+    assert "## Results by Dataset" in report
+    assert "## Failed Tests" in report
+
+
+def test_calculate_model_statistics():
+    generator = ReportGenerator()
+    original_results = generator.load_results(EXPERIMENT_ID)
+
+    second_model_results = [
+        result.model_copy(
+            deep=True,
+            update={
+                "model": result.model.model_copy(
+                    update={"name": "qwen3.5:9b", "digest": "qwen-digest"}
+                ),
+                "evaluation": result.evaluation.model_copy(
+                    update={"passed": True, "failure_type": None, "error": None}
+                ),
+            },
+        )
+        for result in original_results
+    ]
+
+    stats = generator.calculate_model_statistics(
+        original_results + second_model_results
+    )
+
+    assert stats["gemma4:latest"]["total_runs"] == 9
+    assert stats["gemma4:latest"]["passed"] == 8
+
+    assert stats["qwen3.5:9b"]["total_runs"] == 9
+    assert stats["qwen3.5:9b"]["passed"] == 9
+
+
+def test_generate_markdown_includes_parse_error(tmp_path):
+    generator = ReportGenerator(output_dir=tmp_path)
+    results = generator.load_results(EXPERIMENT_ID)
+
+    failed_result = next(
+        result for result in results
+        if result.evaluation.passed is False
+    )
+    failed_result.response.parse_error = (
+        "Unexpected generated files: ['src/add.ts']"
+    )
+
+    report = generator.generate_markdown(results)
+
+    assert "**Parse error:**" in report
+    assert "Unexpected generated files: ['src/add.ts']" in report
 

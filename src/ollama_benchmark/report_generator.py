@@ -130,6 +130,23 @@ class ReportGenerator:
             "datasets": datasets,
         }
 
+    def calculate_model_statistics(
+        self,
+        results: list[BenchmarkRunResult],
+    ) -> dict[str, dict]:
+        """Calculate benchmark statistics independently for each model."""
+
+        models = {}
+
+        for result in results:
+            model_key = result.model.name
+            models.setdefault(model_key, []).append(result)
+
+        return {
+            model_name: self.calculate_statistics(model_results)
+            for model_name, model_results in sorted(models.items())
+        }
+
     @staticmethod
     def _format_rate(value: float | None) -> str:
         """Format a token generation rate."""
@@ -146,15 +163,16 @@ class ReportGenerator:
         self,
         results: list[BenchmarkRunResult],
     ) -> str:
-        """Generate a Markdown report from benchmark results."""
+        """Generate a Markdown comparison report."""
 
-        stats = self.calculate_statistics(results)
+        if not results:
+            raise ValueError("Cannot generate a report without results.")
+
+        models = self.calculate_model_statistics(results)
         first = results[0]
 
-        system_stats = self._calculate_system_statistics(results)
-
         lines = [
-            f"# Benchmark Report — {first.model.name}",
+            "# Benchmark Comparison Report",
             "",
             "## Experiment",
             "",
@@ -162,87 +180,99 @@ class ReportGenerator:
             f"- **Benchmark:** {first.benchmark.name}",
             f"- **Version:** {first.benchmark.version}",
             f"- **Date:** {first.timestamp:%Y-%m-%d}",
-            f"- **Model digest:** `{first.model.digest or 'N/A'}`",
+            f"- **Models tested:** {len(models)}",
             "",
-            "## Global Results",
+            "## Model Comparison",
             "",
-            "| Metric | Value |",
-            "|---|---:|",
-            f"| Total tests | {stats['total_runs']} |",
-            f"| Passed | {stats['passed']} |",
-            f"| Failed | {stats['failed']} |",
-            f"| Not evaluated | {stats['not_evaluated']} |",
-            f"| Success rate | {self._format_percentage(stats['success_rate'])} |",
-            (
-                "| Average generation speed | "
-                f"{self._format_rate(stats['average_generation_tokens_per_second'])} |"
-            ),
-            (
-                "| Average prompt processing speed | "
-                f"{self._format_rate(stats['average_prompt_tokens_per_second'])} |"
-            ),
-            (
-                "| Average cold load time | "
-                f"{stats['average_cold_load_duration_seconds']:.2f}s |"
-                if stats["average_cold_load_duration_seconds"] is not None
-                else "| Average cold load time | N/A |"
-            ),
-            "",
-            "## Results by Dataset",
-            "",
-            "| Dataset | Total | Passed | Failed | Not evaluated | Success rate |",
-            "|---|---:|---:|---:|---:|---:|",
+            "| Model | Tests | Passed | Failed | Success rate | Generation speed | Prompt speed | Cold load |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|",
         ]
 
-        for dataset_id, dataset_stats in sorted(stats["datasets"].items()):
-            success_rate = (
-                dataset_stats["passed"] / dataset_stats["total"] * 100
-                if dataset_stats["total"]
-                else 0
-            )
+        for model_name, stats in models.items():
+            cold_load = stats["average_cold_load_duration_seconds"]
+
             lines.append(
-                f"| {dataset_id} | "
-                f"{dataset_stats['total']} | "
-                f"{dataset_stats['passed']} | "
-                f"{dataset_stats['failed']} | "
-                f"{dataset_stats['not_evaluated']} | "
-                f"{success_rate:.2f}% |"
+                f"| {model_name} "
+                f"| {stats['total_runs']} "
+                f"| {stats['passed']} "
+                f"| {stats['failed']} "
+                f"| {self._format_percentage(stats['success_rate'])} "
+                f"| {self._format_rate(stats['average_generation_tokens_per_second'])} "
+                f"| {self._format_rate(stats['average_prompt_tokens_per_second'])} "
+                f"| {f'{cold_load:.2f}s' if cold_load is not None else 'N/A'} |"
             )
 
-        lines.extend(
-            [
-                "",
-                "## System Resources",
-                "",
-                "| Metric | Average | Maximum |",
-                "|---|---:|---:|",
-                (
-                    f"| CPU usage | "
-                    f"{self._format_percentage(system_stats['cpu_avg_percent']) if system_stats['cpu_avg_percent'] is not None else 'N/A'} | "
-                    f"{self._format_percentage(system_stats['cpu_max_percent']) if system_stats['cpu_max_percent'] is not None else 'N/A'} |"
-                ),
-                (
-                    f"| RAM usage | "
-                    f"{f'{system_stats['ram_avg_used_gb']:.2f} GB' if system_stats['ram_avg_used_gb'] is not None else 'N/A'} | "
-                    f"{f'{system_stats['ram_max_used_gb']:.2f} GB' if system_stats['ram_max_used_gb'] is not None else 'N/A'} |"
-                ),
-                (
-                    f"| GPU usage | "
-                    f"{self._format_percentage(system_stats['gpu_avg_utilization_percent']) if system_stats['gpu_avg_utilization_percent'] is not None else 'N/A'} | "
-                    f"{self._format_percentage(system_stats['gpu_max_utilization_percent']) if system_stats['gpu_max_utilization_percent'] is not None else 'N/A'} |"
-                ),
-                (
-                    f"| VRAM usage | N/A | "
-                    f"{f'{system_stats['gpu_max_vram_used_gb']:.2f} GB' if system_stats['gpu_max_vram_used_gb'] is not None else 'N/A'} |"
-                ),
-                (
-                    f"| GPU temperature | N/A | "
-                    f"{f'{system_stats['gpu_max_temperature_c']:.1f} °C' if system_stats['gpu_max_temperature_c'] is not None else 'N/A'} |"
-                ),
-            ]
-        )
+        lines.extend(["", "## Results by Dataset", ""])
 
-        lines.extend(["", "## Failed Tests", ""])
+        for model_name, stats in models.items():
+            lines.extend(
+                [
+                    f"### {model_name}",
+                    "",
+                    "| Dataset | Total | Passed | Failed | Not evaluated | Success rate |",
+                    "|---|---:|---:|---:|---:|---:|",
+                ]
+            )
+
+            for dataset_id, dataset_stats in sorted(stats["datasets"].items()):
+                success_rate = (
+                    dataset_stats["passed"] / dataset_stats["total"] * 100
+                    if dataset_stats["total"]
+                    else 0
+                )
+
+                lines.append(
+                    f"| {dataset_id} "
+                    f"| {dataset_stats['total']} "
+                    f"| {dataset_stats['passed']} "
+                    f"| {dataset_stats['failed']} "
+                    f"| {dataset_stats['not_evaluated']} "
+                    f"| {success_rate:.2f}% |"
+                )
+
+            lines.append("")
+
+        lines.extend(["## System Resources", ""])
+
+        for model_name, model_results in sorted(
+            self._group_results_by_model(results).items()
+        ):
+            system_stats = self._calculate_system_statistics(model_results)
+
+            lines.extend(
+                [
+                    f"### {model_name}",
+                    "",
+                    "| Metric | Average | Maximum |",
+                    "|---|---:|---:|",
+                    (
+                        f"| CPU usage | "
+                        f"{self._format_percentage(system_stats['cpu_avg_percent']) if system_stats['cpu_avg_percent'] is not None else 'N/A'} | "
+                        f"{self._format_percentage(system_stats['cpu_max_percent']) if system_stats['cpu_max_percent'] is not None else 'N/A'} |"
+                    ),
+                    (
+                        f"| RAM usage | "
+                        f"{f'{system_stats['ram_avg_used_gb']:.2f} GB' if system_stats['ram_avg_used_gb'] is not None else 'N/A'} | "
+                        f"{f'{system_stats['ram_max_used_gb']:.2f} GB' if system_stats['ram_max_used_gb'] is not None else 'N/A'} |"
+                    ),
+                    (
+                        f"| GPU usage | "
+                        f"{self._format_percentage(system_stats['gpu_avg_utilization_percent']) if system_stats['gpu_avg_utilization_percent'] is not None else 'N/A'} | "
+                        f"{self._format_percentage(system_stats['gpu_max_utilization_percent']) if system_stats['gpu_max_utilization_percent'] is not None else 'N/A'} |"
+                    ),
+                    (
+                        f"| VRAM usage | N/A | "
+                        f"{f'{system_stats['gpu_max_vram_used_gb']:.2f} GB' if system_stats['gpu_max_vram_used_gb'] is not None else 'N/A'} |"
+                    ),
+                    (
+                        f"| GPU temperature | N/A | "
+                        f"{f'{system_stats['gpu_max_temperature_c']:.1f} °C' if system_stats['gpu_max_temperature_c'] is not None else 'N/A'} |"
+                    ),
+                    "",
+                ]
+            )
+
+        lines.extend(["## Failed Tests", ""])
 
         failed_results = [
             result for result in results if result.evaluation.passed is False
@@ -254,16 +284,42 @@ class ReportGenerator:
             for result in failed_results:
                 lines.extend(
                     [
-                        f"### {result.benchmark.test_id} — {result.benchmark.test_name}",
+                        (
+                            f"### {result.model.name} — "
+                            f"{result.benchmark.test_id}: "
+                            f"{result.benchmark.test_name}"
+                        ),
                         "",
                         f"- **Dataset:** {result.benchmark.dataset_id}",
-                        f"- **Failure type:** {result.evaluation.failure_type or 'N/A'}",
+                        (
+                            f"- **Failure type:** "
+                            f"{result.evaluation.failure_type or 'N/A'}"
+                        ),
                         f"- **Error:** {result.evaluation.error or 'N/A'}",
-                        "",
                     ]
                 )
 
+                if result.response.parse_error:
+                    lines.append(
+                        f"- **Parse error:** {result.response.parse_error}"
+                    )
+
+                lines.append("")
+
         return "\n".join(lines).rstrip() + "\n"
+
+    @staticmethod
+    def _group_results_by_model(
+        results: list[BenchmarkRunResult],
+    ) -> dict[str, list[BenchmarkRunResult]]:
+        """Group benchmark results by model name."""
+
+        grouped = {}
+
+        for result in results:
+            grouped.setdefault(result.model.name, []).append(result)
+
+        return dict(sorted(grouped.items()))
 
     def save_report(
         self,
@@ -366,6 +422,7 @@ class ReportGenerator:
             "passed",
             "failure_type",
             "error",
+            "parse_error",
             "generation_tokens_per_second",
             "prompt_tokens_per_second",
             "cold_load_duration_seconds",
@@ -397,6 +454,7 @@ class ReportGenerator:
                         "passed": result.evaluation.passed,
                         "failure_type": result.evaluation.failure_type,
                         "error": result.evaluation.error,
+                        "parse_error": result.response.parse_error,
                         "generation_tokens_per_second": (
                             result.performance.generation_tokens_per_second
                         ),

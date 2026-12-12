@@ -281,8 +281,8 @@ class BenchmarkRunner:
     ) -> BenchmarkRunResult:
         """Build a structured result for one evaluation."""
 
-        # Parse the response according to the evaluation method.
         parsed_response = None
+        parse_error = None
 
         if rule.method == "sql_execution":
             parsed_response = self.response_parser.parse_sql(raw_response)
@@ -303,8 +303,22 @@ class BenchmarkRunner:
                     parsed_files,
                     ensure_ascii=False,
                 )
-            except ValueError:
-                parsed_response = None
+            except ValueError as error:
+                parse_error = str(error)
+
+        if parse_error:
+            if parse_error.startswith(
+                (
+                    "Unexpected generated files:",
+                    "Missing generated files:",
+                )
+            ):
+                evaluation_result.failure_type = "contract_violation"
+            else:
+                evaluation_result.failure_type = "parse_error"
+
+            evaluation_result.passed = False
+            evaluation_result.error = parse_error
 
         # Benchmark information.
         benchmark_info = BenchmarkInfo(
@@ -339,6 +353,7 @@ class BenchmarkRunner:
             response=ResponseData(
                 raw=raw_response,
                 parsed=parsed_response,
+                parse_error=parse_error,
             ),
             evaluation=EvaluationData(
                 method=rule.method,

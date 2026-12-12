@@ -1,5 +1,7 @@
 """Parse and normalize model responses."""
 
+from pathlib import PurePosixPath
+
 
 class ResponseParser:
     """Normalize model responses before evaluation."""
@@ -27,7 +29,6 @@ class ResponseParser:
             raise ValueError("No SQL query found in model response.")
 
         return response
-
 
     @staticmethod
     def parse_code(response: str) -> str:
@@ -87,6 +88,18 @@ class ResponseParser:
             raise ValueError(
                 "Each file must map a string path to string content."
             )
+
+        for path in files:
+            file_path = PurePosixPath(path)
+
+            if (
+                file_path.is_absolute()
+                or ".." in file_path.parts
+                or not file_path.parts
+            ):
+                raise ValueError(
+                    f"Invalid generated file path: {path}"
+                )
 
         allowed = set(allowed_files)
         received = set(files)

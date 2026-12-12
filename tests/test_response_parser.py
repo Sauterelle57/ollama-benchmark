@@ -133,3 +133,21 @@ def test_parse_files_rejects_empty_response():
             "",
             allowed_files=["src/solution.ts"],
         )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "../solution.ts",
+        "src/../../solution.ts",
+        "/tmp/solution.ts",
+    ],
+)
+def test_parse_files_rejects_unsafe_paths(path):
+    response = f'{{"{path}": "code"}}'
+
+    with pytest.raises(ValueError, match="Invalid generated file path"):
+        ResponseParser.parse_files(
+            response,
+            allowed_files=[path],
+        )

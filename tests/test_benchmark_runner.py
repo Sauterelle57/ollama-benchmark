@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock
+import pytest
 
 from ollama_benchmark.benchmark_runner import BenchmarkRunner
 from ollama_benchmark.result_schemas import PerformanceData
@@ -369,4 +370,61 @@ def test_performance_data_stores_cold_load_duration():
 
     assert performance.cold_load_duration_ns == 2_500_000_000
     assert performance.load_duration_ns == 0
+
+
+@pytest.mark.parametrize(
+    ("raw_response", "expected_error"),
+    [
+        (
+            '{"src/add.ts": "export function add() { return 1; }"}',
+            "Unexpected generated files:",
+        ),
+        (
+            "{}",
+            "Missing generated files:",
+        ),
+    ],
+)
+def test_build_run_result_classifies_contract_violations(
+    raw_response,
+    expected_error,
+):
+    runner = BenchmarkRunner("datasets/benchmark.yaml")
+    runner.load()
+
+    dataset = next(
+        item for item in runner.benchmark.datasets
+        if item.id == "typescript"
+    )
+    test = dataset.tests[0]
+    rule = test.evaluation[0]
+
+    evaluation_result = MagicMock(
+        passed=True,
+        failure_type=None,
+        error=None,
+        actual=[],
+        expected=[],
+        execution_time_seconds=0.1,
+    )
+
+    result = runner.build_run_result(
+        model="gpt-oss:20b",
+        model_digest="test-digest",
+        experiment_id=runner.create_experiment(),
+        dataset=dataset,
+        test=test,
+        rule=rule,
+        raw_response=raw_response,
+        evaluation_result=evaluation_result,
+        performance=PerformanceData(),
+        system_summary={},
+    )
+
+    assert result.evaluation.passed is False
+    assert result.evaluation.failure_type == "contract_violation"
+    assert result.evaluation.error.startswith(expected_error)
+    assert result.response.parse_error.startswith(expected_error)
+    assert result.response.parsed is None
+
 
