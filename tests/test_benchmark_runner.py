@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock
+
 import pytest
 
 from ollama_benchmark.benchmark_runner import BenchmarkRunner
@@ -422,6 +423,7 @@ def test_build_run_result_classifies_contract_violations(
     )
 
     assert result.evaluation.passed is False
+    print("ERROR:", result.evaluation.error)
     assert result.evaluation.failure_type == "contract_violation"
     assert result.evaluation.error.startswith(expected_error)
     assert result.response.parse_error.startswith(expected_error)

@@ -305,6 +305,7 @@ class BenchmarkRunner:
                 )
             except ValueError as error:
                 parse_error = str(error)
+                print("PARSE ERROR:", repr(parse_error))
 
         if parse_error:
             if parse_error.startswith(
@@ -319,6 +320,8 @@ class BenchmarkRunner:
 
             evaluation_result.passed = False
             evaluation_result.error = parse_error
+
+        print("FAILURE TYPE:", evaluation_result.failure_type)
 
         # Benchmark information.
         benchmark_info = BenchmarkInfo(

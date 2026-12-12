@@ -76,10 +76,8 @@ class ResponseParser:
                 f"Invalid JSON file response: {error}"
             ) from error
 
-        if not isinstance(files, dict) or not files:
-            raise ValueError(
-                "Response must be a non-empty JSON object."
-            )
+        if not isinstance(files, dict):
+            raise TypeError("Response must be a JSON object.")
 
         if not all(
             isinstance(path, str) and isinstance(content, str)
